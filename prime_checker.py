@@ -112,6 +112,103 @@ def is_prime_hybrid(n, small_primes):
     return is_prime_miller_rabin(n)
 
 
+def pollards_rho(n):
+    """
+    Pollard's Rho算法 - 快速因数分解
+    时间复杂度：O(n^(1/4))
+    适用于：分解大合数
+    """
+    if n % 2 == 0:
+        return 2
+    if n % 3 == 0:
+        return 3
+    if n % 5 == 0:
+        return 5
+    
+    while True:
+        c = random.randint(1, n - 1)
+        f = lambda x: (pow(x, 2, n) + c) % n
+        x, y, d = 2, 2, 1
+        
+        while d == 1:
+            x = f(x)
+            y = f(f(y))
+            d = math.gcd(abs(x - y), n)
+        
+        if d != n:
+            return d
+
+
+def factorize(n, small_primes):
+    """
+    质因数分解
+    使用Pollard's Rho算法结合米勒-拉宾检验
+    
+    Args:
+        n: 要分解的数字
+        small_primes: 小质数表，用于快速排除小因数
+    
+    Returns:
+        dict: 质因数及其指数的字典
+    """
+    factors = {}
+    
+    def _factorize(n):
+        if n == 1:
+            return
+        if n <= small_primes[-1]:
+            # 对于小数字，直接检查是否为质数
+            if is_prime_miller_rabin(n):
+                factors[n] = factors.get(n, 0) + 1
+            else:
+                # 尝试用小质数分解
+                for p in small_primes:
+                    if n % p == 0:
+                        factors[p] = factors.get(p, 0) + 1
+                        _factorize(n // p)
+                        break
+            return
+        
+        # 对于大数字，使用米勒-拉宾检验
+        if is_prime_miller_rabin(n):
+            factors[n] = factors.get(n, 0) + 1
+        else:
+            # 使用Pollard's Rho算法找到一个因数
+            d = pollards_rho(n)
+            _factorize(d)
+            _factorize(n // d)
+    
+    if n <= 1:
+        return factors
+    
+    _factorize(n)
+    return factors
+
+
+def format_factorization(factors):
+    """
+    将质因数分解结果格式化为字符串
+    
+    Args:
+        factors: 质因数字典
+    
+    Returns:
+        str: 格式化的分解结果
+    """
+    if not factors:
+        return "1"
+    
+    parts = []
+    for prime in sorted(factors.keys()):
+        exponent = factors[prime]
+        if exponent == 1:
+            parts.append(str(prime))
+        else:
+            parts.append(f"{prime}^{exponent}")
+    
+    return " × ".join(parts)
+
+
 def find_primes_in_range(start, end):
     """
     查找指定范围内的所有质数（支持16位数范围）
@@ -176,6 +273,38 @@ def check_16_digit_primes():
         end_time = time.time()
         status = "质数" if result else "非质数"
         print(f"{num}: {status} (耗时: {end_time - start_time:.6f}秒)")
+    
+    # 质因数分解演示
+    print("\n" + "=" * 60)
+    print("质因数分解演示")
+    print("=" * 60)
+    
+    factorization_tests = [
+        123456789,  # 小数字
+        1000000000000000,  # 10^15
+        1000000000000001,  # 10^15 + 1
+        1234567890123456789,  # 19位数
+    ]
+    
+    for num in factorization_tests:
+        print(f"\n分解数字: {num}")
+        start_time = time.time()
+        factors = factorize(num, small_primes)
+        end_time = time.time()
+        
+        if not factors:
+            print(f"结果: 1")
+        else:
+            formatted = format_factorization(factors)
+            print(f"结果: {formatted}")
+            
+            # 验证分解结果
+            product = 1
+            for prime, exponent in factors.items():
+                product *= prime ** exponent
+            print(f"验证: {product == num}")
+        
+        print(f"耗时: {end_time - start_time:.6f}秒")
     
     # 查找范围内的16位质数
     print("\n查找10^15到10^15+1000之间的质数：")
